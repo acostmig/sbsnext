@@ -1,3 +1,5 @@
+import type { Env } from "./env";
+
 export type ContactPayload = {
   name: string;
   organization?: string;
@@ -6,43 +8,52 @@ export type ContactPayload = {
   message?: string;
 };
 
-export async function sendContactEmail(
-  env: { RESEND_API_KEY?: string; DISABLE_EMAIL?: string; CONTACT_TO?: string; CONTACT_FROM?: string },
-  payload: ContactPayload,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const html = renderHtml(payload);
+type Email = { subject: string; reply_to?: string; html?: string; text?: string };
+type SendResult = { ok: true } | { ok: false; error: string };
 
+export function sendContactEmail(env: Env, payload: ContactPayload): Promise<SendResult> {
+  return sendEmail(env, {
+    reply_to: payload.email,
+    subject: `New contact from ${payload.name}${payload.organization ? ` — ${payload.organization}` : ""}`,
+    html: renderHtml(payload),
+  });
+}
+
+export async function sendEmail(env: Env, email: Email): Promise<SendResult> {
   if (env.DISABLE_EMAIL === "true") {
-    console.log("[DISABLE_EMAIL] would have sent:", html);
+    console.log("[DISABLE_EMAIL] would have sent:", email.subject);
     return { ok: true };
   }
-
   if (!env.RESEND_API_KEY) return { ok: false, error: "RESEND_API_KEY not set" };
 
   const to = (env.CONTACT_TO || "miguel@sbsnext.com").split(",").map((s) => s.trim());
   const from = env.CONTACT_FROM || "SBSNext <hello@sbsnext.com>";
+  // Same key on both attempts, so a retry can't deliver the email twice.
+  const idempotencyKey = crypto.randomUUID();
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      reply_to: payload.email,
-      subject: `New contact from ${payload.name}${payload.organization ? ` — ${payload.organization}` : ""}`,
-      html,
-    }),
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    console.error("resend error", res.status, err);
-    return { ok: false, error: `resend ${res.status}` };
+  let error = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify({ from, to, ...email }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) return { ok: true };
+      error = `resend ${res.status}`;
+      console.error("resend error", res.status, await res.text());
+      if (res.status < 500 && res.status !== 429) break;
+    } catch (err) {
+      error = "resend unreachable";
+      console.error("resend unreachable", err);
+    }
   }
-  return { ok: true };
+  return { ok: false, error };
 }
 
 function renderHtml(p: ContactPayload): string {

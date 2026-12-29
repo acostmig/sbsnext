@@ -1,12 +1,13 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { ArrowUp, Bot, Loader2, User } from "lucide-react";
+import { ArrowUp, Bot, Loader2, RotateCcw, User } from "lucide-react";
 import { useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ContactDialog } from "@/components/contact-dialog";
 import { Button } from "@/components/ui/button";
-import { API_URL, cn } from "@/lib/utils";
+import { API_URL, cn, SITE } from "@/lib/utils";
 
 const suggestions = [
   "What does SBSNext do?",
@@ -16,7 +17,7 @@ const suggestions = [
 ];
 
 export function Chat() {
-  const { messages, input, handleInputChange, handleSubmit, status, append } =
+  const { messages, input, handleInputChange, handleSubmit, status, append, reload } =
     useChat({
       api: `${API_URL}/api/chat`,
     });
@@ -24,9 +25,16 @@ export function Chat() {
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages]);
+  }, [messages, status]);
 
   const isLoading = status === "streaming" || status === "submitted";
+  // Also covers a reply that ends without any text: visitors never get silence.
+  const last = messages[messages.length - 1];
+  const failed =
+    !isLoading &&
+    (status === "error" ||
+      last?.role === "user" ||
+      (last?.role === "assistant" && !last.content.trim()));
 
   return (
     <div className="flex flex-col h-[calc(100dvh-4rem)] max-w-3xl mx-auto w-full">
@@ -58,13 +66,42 @@ export function Chat() {
           </div>
         ) : (
           <div className="flex flex-col gap-6">
-            {messages.map((m) => (
-              <Message key={m.id} role={m.role} content={m.content} />
-            ))}
+            {messages
+              .filter((m) => m.content.trim())
+              .map((m) => (
+                <Message key={m.id} role={m.role} content={m.content} />
+              ))}
             {isLoading && messages[messages.length - 1]?.role === "user" && (
               <div className="flex gap-3 items-center text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Thinking…
+              </div>
+            )}
+            {failed && (
+              <div
+                role="alert"
+                className="rounded-lg border border-border p-4 text-sm"
+              >
+                <p>
+                  Sorry, the assistant couldn't answer that. Try again, or reach
+                  us directly at{" "}
+                  <a href={`mailto:${SITE.email}`} className="underline">
+                    {SITE.email}
+                  </a>
+                  .
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => reload()}>
+                    <RotateCcw className="h-4 w-4" /> Try again
+                  </Button>
+                  <ContactDialog
+                    trigger={
+                      <Button size="sm" variant="outline">
+                        Send us a message
+                      </Button>
+                    }
+                  />
+                </div>
               </div>
             )}
           </div>

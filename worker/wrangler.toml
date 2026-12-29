@@ -5,9 +5,38 @@ compatibility_flags = ["nodejs_compat"]
 
 workers_dev = true
 
+# Backup chat model provider: free daily allowance, billed separately from OpenAI.
+[ai]
+binding = "AI"
+
+# Daily check of the site, chat and email. Emails CONTACT_TO only when something fails.
+[triggers]
+crons = ["0 13 * * *"]
+
+[observability]
+enabled = true
+
+# Per visitor IP (health: shared), so nobody can burn through the AI budget.
+[[ratelimits]]
+name = "CHAT_LIMITER"
+namespace_id = "4101"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "CONTACT_LIMITER"
+namespace_id = "4102"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "HEALTH_LIMITER"
+namespace_id = "4103"
+simple = { limit = 5, period = 60 }
+
 [vars]
+OPENAI_MODEL = "gpt-4o-mini"
+SITE_URL = "https://sbsnext.com"
 DISABLE_EMAIL = "false"
-ALLOWED_ORIGINS = "https://sbsnext.com,https://acostmig.github.io,http://localhost:4000"
+ALLOWED_ORIGINS = "https://sbsnext.com,https://www.sbsnext.com,http://sbsnext.com,https://acostmig.github.io,http://localhost:4000"
 CONTACT_TO = "miguel@sbsnext.com,acostmig@gmail.com"
 CONTACT_FROM = "SBSNext <no-reply@qaplayer.com>"
 

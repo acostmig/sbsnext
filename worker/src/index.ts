@@ -1,28 +1,33 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { streamText, tool } from "ai";
 import { z } from "zod";
-import { sendContactEmail, type ContactPayload } from "./email";
-import { systemPrompt } from "./system-prompt";
+import { chatStream, parseMessages } from "./chat";
+import { sendContactEmail } from "./email";
+import type { Env, RateLimiter } from "./env";
+import { dailyCheck, healthReport } from "./health";
 
-export interface Env {
-  OPENAI_API_KEY: string;
-  RESEND_API_KEY?: string;
-  DISABLE_EMAIL?: string;
-  ALLOWED_ORIGINS?: string;
-  CONTACT_TO?: string;
-  CONTACT_FROM?: string;
+function allowedOrigins(env: Env) {
+  return (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim());
 }
 
-function corsHeaders(origin: string | null, env: Env) {
-  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim());
-  const ok = origin && allowed.includes(origin);
+function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   return {
-    "Access-Control-Allow-Origin": ok ? origin : "null",
+    "Access-Control-Allow-Origin":
+      origin && allowedOrigins(env).includes(origin) ? origin : "null",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
+}
+
+/** A limiter outage must not take the site down with it, so errors let the request through. */
+async function isAllowed(limiter: RateLimiter | undefined, key: string) {
+  if (!limiter) return true;
+  try {
+    return (await limiter.limit({ key })).success;
+  } catch (err) {
+    console.error("rate limiter error", err);
+    return true;
+  }
 }
 
 const ContactSchema = z.object({
@@ -35,85 +40,70 @@ const ContactSchema = z.object({
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
+    const { pathname } = new URL(request.url);
     const origin = request.headers.get("Origin");
-    const cors = corsHeaders(origin, env);
+    const headers = corsHeaders(origin, env);
+    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const fail = (status: number, error: string) =>
+      Response.json({ ok: false, error }, { status, headers });
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: cors });
+      return new Response(null, { status: 204, headers });
     }
 
     try {
-      if (url.pathname === "/api/contact" && request.method === "POST") {
-        return await handleContact(request, env, cors);
+      if (pathname === "/" || pathname === "/health") {
+        return new Response("ok", { headers });
       }
-      if (url.pathname === "/api/chat" && request.method === "POST") {
-        return await handleChat(request, env, cors);
+      if (pathname === "/health/deep") {
+        if (!(await isAllowed(env.HEALTH_LIMITER, "all"))) return fail(429, "Too many requests");
+        const report = await healthReport(env);
+        return Response.json(report, { status: report.ok ? 200 : 503, headers });
       }
-      if (url.pathname === "/" || url.pathname === "/health") {
-        return new Response("ok", { status: 200, headers: cors });
+
+      const isChat = pathname === "/api/chat";
+      if (request.method !== "POST" || !(isChat || pathname === "/api/contact")) {
+        return fail(404, "Not found");
       }
-      return new Response("Not found", { status: 404, headers: cors });
+      if (!origin || !allowedOrigins(env).includes(origin)) return fail(403, "Origin not allowed");
+      if (!(await isAllowed(isChat ? env.CHAT_LIMITER : env.CONTACT_LIMITER, ip))) {
+        return fail(429, "Too many requests");
+      }
+
+      const json = await request.json().catch(() => null);
+      return isChat ? await handleChat(json, env, headers) : await handleContact(json, env, headers);
     } catch (err) {
       console.error("unhandled", err);
-      return new Response("Internal error", { status: 500, headers: cors });
+      return fail(500, "Internal error");
     }
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    await dailyCheck(env);
   },
 };
 
-async function handleContact(request: Request, env: Env, cors: Record<string, string>) {
-  const json = await request.json().catch(() => null);
+async function handleContact(json: unknown, env: Env, headers: Record<string, string>) {
   const parsed = ContactSchema.safeParse(json);
   if (!parsed.success) {
-    return Response.json({ ok: false, error: parsed.error.issues }, { status: 400, headers: cors });
+    return Response.json({ ok: false, error: parsed.error.issues }, { status: 400, headers });
   }
   const result = await sendContactEmail(env, parsed.data);
-  if (!result.ok) {
-    return Response.json(result, { status: 500, headers: cors });
-  }
-  return Response.json({ ok: true }, { headers: cors });
+  return Response.json(result, { status: result.ok ? 200 : 502, headers });
 }
 
-async function handleChat(request: Request, env: Env, cors: Record<string, string>) {
-  if (!env.OPENAI_API_KEY) {
-    return new Response("OPENAI_API_KEY not set", { status: 500, headers: cors });
+async function handleChat(json: unknown, env: Env, headers: Record<string, string>) {
+  const messages = parseMessages(json);
+  if (!messages) {
+    return Response.json({ ok: false, error: "Invalid messages" }, { status: 400, headers });
   }
-  const body = await request.json<{ messages: Array<{ role: string; content: string }> }>();
-  const openai = createOpenAI({ apiKey: env.OPENAI_API_KEY });
-
-  const result = streamText({
-    model: openai("gpt-4o-mini"),
-    system: systemPrompt,
-    messages: body.messages,
-    maxSteps: 3,
-    tools: {
-      submitContactUs: tool({
-        description:
-          "Submit the user's contact info. Only call after the user has agreed to be contacted AND provided a valid email (or phone).",
-        parameters: z.object({
-          name: z.string().describe("user's name, or 'Guest' if unknown"),
-          email: z.string().email().describe("user's email address"),
-          phone: z.string().optional().describe("user's phone number if provided"),
-          message: z.string().optional().describe("brief summary of what they want"),
-        }),
-        execute: async (args) => {
-          const payload: ContactPayload = {
-            name: args.name || "Guest",
-            email: args.email,
-            phone: args.phone,
-            message: args.message || "Submitted via chatbot",
-          };
-          const r = await sendContactEmail(env, payload);
-          return r.ok
-            ? "Contact info submitted. Miguel will reach out within one business day."
-            : "Could not submit contact info; ask the user to try the contact form instead.";
-        },
-      }),
+  const { provider, body } = await chatStream(env, messages);
+  console.log("chat answered by", provider);
+  return new Response(body, {
+    headers: {
+      ...headers,
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Vercel-AI-Data-Stream": "v1",
     },
   });
-
-  const response = result.toDataStreamResponse();
-  const merged = new Headers(response.headers);
-  for (const [k, v] of Object.entries(cors)) merged.set(k, v);
-  return new Response(response.body, { status: response.status, headers: merged });
 }
