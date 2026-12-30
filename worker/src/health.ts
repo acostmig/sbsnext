@@ -31,7 +31,8 @@ async function checkOpenAi(env: Env) {
     },
     body: JSON.stringify({
       model: env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
-      max_tokens: 5,
+      max_completion_tokens: 16,
+      reasoning_effort: "none",
       messages: [{ role: "user", content: "hi" }],
     }),
   });

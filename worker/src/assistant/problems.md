@@ -45,3 +45,4 @@
 
 - Check first: Write down the questions you can't answer today, such as what fails most or which features people use.
 - We would: Set up reports for those questions and alerts for the failures that matter.
+- Past work: No client example. If asked whether we've done this before, say "I don't have a client example to point to, but Miguel can talk you through relevant experience."

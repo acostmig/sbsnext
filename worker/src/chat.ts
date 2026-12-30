@@ -16,7 +16,7 @@ import { backupPromptSuffix, buildSystemPrompt } from "./system-prompt";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
+export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
 export const BACKUP_MODELS = [
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
   "@cf/google/gemma-4-26b-a4b-it",
@@ -86,7 +86,11 @@ async function openAiStream(env: Env, systemPrompt: string, messages: ChatMessag
     system: systemPrompt,
     messages,
     maxSteps: 3,
-    maxTokens: MAX_OUTPUT_TOKENS,
+    // This model takes a different length limit, and can only submit contact
+    // details with reasoning off.
+    providerOptions: {
+      openai: { maxCompletionTokens: MAX_OUTPUT_TOKENS, reasoningEffort: "none" },
+    },
     maxRetries: 0, // the backup is faster than waiting out retries
     abortSignal: abort.signal,
     onError: ({ error }) => {
