@@ -1,6 +1,7 @@
 import { BACKUP_MODELS, DEFAULT_OPENAI_MODEL, describeError, runBackupModel } from "./chat";
 import { sendEmail } from "./email";
 import type { Env } from "./env";
+import { refreshOrWarn, refreshProfile } from "./profile";
 
 type Check = { name: string; ok: boolean; detail: string };
 
@@ -43,7 +44,7 @@ async function checkBackup(env: Env) {
   let last: unknown = new Error("AI binding not set");
   for (const model of env.AI ? BACKUP_MODELS : []) {
     try {
-      await runBackupModel(env, model, [{ role: "user", content: "Say hi." }]);
+      await runBackupModel(env, model, "Answer briefly.", [{ role: "user", content: "Say hi." }]);
       return;
     } catch (err) {
       last = err;
@@ -81,8 +82,11 @@ export async function runChecks(env: Env) {
 
 /** Public result: status only. Failure details go to logs and the alert email. */
 export async function healthReport(env: Env) {
-  const { openai, backup, email } = await runChecks(env);
-  for (const c of [openai, backup, email]) {
+  const [{ openai, backup, email }, profile] = await Promise.all([
+    runChecks(env),
+    check("Chat knowledge refresh", () => refreshProfile(env)),
+  ]);
+  for (const c of [openai, backup, email, profile]) {
     if (!c.ok) console.error("health:", c.name, c.detail);
   }
   return {
@@ -90,10 +94,11 @@ export async function healthReport(env: Env) {
     chat: openai.ok,
     chatBackup: backup.ok,
     email: email.ok,
+    knowledge: profile.ok,
   };
 }
 
-/** Daily cron: checks the site and every dependency, emails only if something is wrong. */
+/** Daily cron: refreshes what the chatbot knows, checks the site and every dependency, emails only if something is wrong. */
 export async function dailyCheck(env: Env) {
   const site = env.SITE_URL || "https://sbsnext.com";
   const pages = await Promise.all(
@@ -104,7 +109,10 @@ export async function dailyCheck(env: Env) {
       }),
     ),
   );
-  const failed = [...pages, ...Object.values(await runChecks(env))].filter((c) => !c.ok);
+  const knowledge = await check("Chat knowledge (miguel-acosta.com, resume)", () =>
+    refreshOrWarn(env),
+  );
+  const failed = [...pages, knowledge, ...Object.values(await runChecks(env))].filter((c) => !c.ok);
   if (failed.length === 0) {
     console.log("daily check: all ok");
     return;

@@ -11,8 +11,8 @@ import { API_URL, cn, SITE } from "@/lib/utils";
 
 const suggestions = [
   "What does SBSNext do?",
-  "Who have you delivered for?",
-  "Can you help with test automation?",
+  "What's Miguel's background?",
+  "Can you check AI-written code?",
   "I'd like to get in touch.",
 ];
 
@@ -23,6 +23,7 @@ export function Chat() {
     });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on every new message or status
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, status]);
@@ -45,10 +46,10 @@ export function Chat() {
               <Bot className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="text-2xl font-semibold">Ask us anything.</h2>
+              <h1 className="text-2xl font-semibold">What keeps breaking?</h1>
               <p className="mt-2 text-sm text-muted-foreground max-w-md">
-                I only answer about SBSNext — our services, how we work, and
-                who we've worked with. No fluff.
+                Describe the problem, or ask what we do and who we've worked
+                with.
               </p>
             </div>
             <div className="grid gap-2 w-full max-w-md">
@@ -124,7 +125,9 @@ export function Chat() {
                 }
               }
             }}
-            placeholder="Ask about our services, experience, or request a quote…"
+            aria-label="Your message"
+            maxLength={4000}
+            placeholder="Describe your problem…"
             rows={1}
             className="flex-1 resize-none rounded-lg border border-border bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
           />
@@ -132,6 +135,7 @@ export function Chat() {
             type="submit"
             disabled={!input.trim() || isLoading}
             size="md"
+            aria-label="Send"
             className="h-12 w-12 p-0"
           >
             <ArrowUp className="h-4 w-4" />

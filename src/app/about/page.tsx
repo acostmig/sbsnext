@@ -2,6 +2,7 @@ import Script from "next/script";
 import { Github, Linkedin, Mail, Phone } from "lucide-react";
 import { ContactDialog } from "@/components/contact-dialog";
 import { Button } from "@/components/ui/button";
+import { principles } from "@/content/company";
 import {
   breadcrumbSchema,
   buildMetadata,
@@ -11,9 +12,9 @@ import {
 import { SITE } from "@/lib/utils";
 
 export const metadata = buildMetadata({
-  title: "About SBSNext — Senior Engineering Without the Agency Layer",
+  title: "About Miguel Acosta-Quinones and SBSNext",
   description:
-    "SBSNext is a senior engineering firm led by Miguel Acosta-Quinones. Track record with NBA, Berkshire Hathaway, John Deere, and Hitachi Solutions. No account managers, no junior bench — just the work.",
+    "SBSNext is a small engineering firm led by Miguel Acosta-Quinones, who built the test systems behind NBA streaming and Berkshire Hathaway's biBERK.",
   path: "/about/",
   keywords: [
     "Miguel Acosta-Quinones",
@@ -21,7 +22,7 @@ export const metadata = buildMetadata({
     "Senior software engineer",
     "AI engineering consulting",
     "Test automation architect",
-    "Next.js consulting firm",
+    "Software quality consulting",
   ],
 });
 
@@ -56,10 +57,9 @@ export default function AboutPage() {
             </h1>
             <p className="mt-5 text-lg text-muted-foreground leading-relaxed">
               SBSNext is a small engineering firm founded by Miguel
-              Acosta-Quinones — technical leader, systems architect, and the
-              person teams call when their automation is flaky, their AI pilot
-              stalled, or their frontend is rotting. No sales layer. No junior
-              bench. Just the work.
+              Acosta-Quinones — the person teams call when releases keep breaking or
+              an AI project has stalled. Miguel leads every project, and brings in
+              other engineers when the work needs them.
             </p>
           </div>
         </div>
@@ -68,30 +68,20 @@ export default function AboutPage() {
       <section className="container-tight py-16 md:py-20 grid gap-12 md:grid-cols-5">
         <div className="md:col-span-3 prose-custom">
           <h2 className="text-2xl mb-4">How we work</h2>
-          <p>
-            <strong>Small team, no middle layer.</strong> You work with the
-            engineers doing the work. No account managers, no junior staff
-            learning on your budget, no handoffs to a team you didn't meet in
-            the sales call.
-          </p>
-          <p className="mt-4">
-            <strong>Stack-honest.</strong> We have opinions — Playwright over
-            Selenium, Next.js App Router over custom frameworks, edge deploys
-            when latency matters — and we'll tell you why. But the goal is
-            always the outcome, not our preferences.
-          </p>
-          <p className="mt-4">
-            <strong>We finish.</strong> The industry's full of half-delivered
-            pilots and AI demos that never make it to production. Our first
-            engagement is almost always a 10–14 week deployment of one real
-            thing. If we're not the right fit, we'll say so early.
-          </p>
-          <p className="mt-4">
-            <strong>We use what we sell.</strong> This site, its chatbot, and
-            its deploy pipeline are the same patterns we ship for clients.
-            Agents on our infrastructure help us move faster — and we teach
-            your team to do the same.
-          </p>
+          {principles.map((p) => (
+            <p key={p.title} className="mt-4">
+              <strong>{p.title}</strong> {p.text}
+              {p.link && (
+                <>
+                  {" "}
+                  <a href={p.link.href} className="underline">
+                    {p.link.label}
+                  </a>
+                  .
+                </>
+              )}
+            </p>
+          ))}
         </div>
 
         <aside className="md:col-span-2">
@@ -99,23 +89,18 @@ export default function AboutPage() {
             <div className="text-sm font-semibold">Track record</div>
             <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
               <li>
-                <strong className="text-foreground">NBA</strong> — Performance
-                testing for 1M+ concurrent streamers; UI automation across web,
-                iOS, Android unified under a single gherkin abstraction.
+                <strong className="text-foreground">NBA</strong> — Test automation and CI/CD for the
+                iOS, Android, and web streaming apps, built in under 5 months.
               </li>
               <li>
                 <strong className="text-foreground">biBERK (Berkshire Hathaway)</strong>{" "}
-                — Rating engine automation: 200+ permutations across 20+ API
-                calls, all AI-assisted generation into Azure DevOps.
+                — Automated 200+ rating scenarios across 20+ API calls, with
+                AI helping generate the test cases.
               </li>
               <li>
                 <strong className="text-foreground">Hitachi Solutions</strong>{" "}
                 — Architected solutions for Fortune 500 clients including John
                 Deere and Berkshire Hathaway companies.
-              </li>
-              <li>
-                <strong className="text-foreground">Tranquility AI</strong>{" "}
-                — AI systems engineering.
               </li>
               <li>
                 <strong className="text-foreground">Medical Mutual of Ohio, Centric Consulting, Gemini</strong>{" "}

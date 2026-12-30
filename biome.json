@@ -6,6 +6,7 @@
     "rules": {
       "recommended": true,
       "style": { "useImportType": "off" },
+      "security": { "noDangerouslySetInnerHtml": "off" },
       "suspicious": { "noExplicitAny": "off" }
     }
   },

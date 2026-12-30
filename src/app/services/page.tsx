@@ -1,50 +1,37 @@
 import Script from "next/script";
-import Link from "next/link";
 import { ContactDialog } from "@/components/contact-dialog";
+import { OfferList } from "@/components/offer-list";
 import { Button } from "@/components/ui/button";
-import { services } from "@/content/services";
+import { offers, services, tools } from "@/content/services";
 import {
   breadcrumbSchema,
   buildMetadata,
   jsonLdScript,
   serviceSchema,
 } from "@/lib/seo";
+import { cn, SITE } from "@/lib/utils";
 
 export const metadata = buildMetadata({
-  title: "Services — AI, Test Automation, Full-Stack & Agent Enablement",
+  title: "Services: Debugging, Testing, Code Review & Analytics",
   description:
-    "Production AI (RAG, agents, domain copilots), Playwright test automation with AI-generated cases, Next.js/React full-stack, and AI agent enablement. Senior engineers. 10–14 week pilots. Real deploys.",
+    "Find bugs faster, catch problems before release, and see what's happening in production. Debugging, automated testing, code review, analytics, internal tools, and custom AI.",
   path: "/services/",
-  keywords: [
-    "AI consulting services",
-    "RAG implementation",
-    "LLM agent development",
-    "Playwright test automation services",
-    "AI-generated test cases",
-    "Next.js development services",
-    "React 19 consulting",
-    "AI agent enablement",
-    "Domain copilot development",
-    "Edge deployment Cloudflare",
-  ],
+  keywords: SITE.keywords,
 });
 
-const itemIdToServiceType: Record<string, string> = {
-  "ai-section": "Artificial Intelligence Engineering",
-  "test-section": "Quality Assurance and Test Automation",
-  "dev-section": "Full-Stack Software Development",
-  "agents-section": "AI Agent Enablement",
-};
-
 export default function ServicesPage() {
-  const serviceJsonLd = services.map((s) =>
-    serviceSchema({
+  const serviceJsonLd = [
+    ...offers.map((o) => ({ ...o, description: o.pitch, serviceType: o.title })),
+    ...services,
+  ].map((s) => ({
+    id: s.id,
+    schema: serviceSchema({
       name: s.title,
       description: s.description,
       path: `/services/#${s.id}`,
-      serviceType: itemIdToServiceType[s.id] ?? s.title,
+      serviceType: s.serviceType,
     }),
-  );
+  }));
 
   return (
     <>
@@ -59,10 +46,10 @@ export default function ServicesPage() {
           ]),
         )}
       />
-      {serviceJsonLd.map((schema, i) => (
+      {serviceJsonLd.map(({ id, schema }) => (
         <Script
-          key={services[i].id}
-          id={`ld-service-${services[i].id}`}
+          key={id}
+          id={`ld-service-${id}`}
           type="application/ld+json"
           strategy="afterInteractive"
           dangerouslySetInnerHTML={jsonLdScript(schema)}
@@ -72,16 +59,16 @@ export default function ServicesPage() {
       <section className="hero-gradient border-b border-border">
         <div className="container-tight py-20 md:py-28">
           <div className="max-w-3xl">
-            <div className="text-sm font-medium text-accent">Services</div>
+            
             <h1 className="mt-2 text-4xl md:text-5xl font-semibold tracking-tight">
-              Engineering that earns trust.
+              Services
             </h1>
             <p className="mt-5 text-lg text-muted-foreground leading-relaxed">
-              Four practice areas, one principle: deliver work that survives
-              real-world use. Here's where we dig in.
+              Hire us for one project or for ongoing support. We work with{" "}
+              {tools}.
             </p>
             <nav aria-label="Services" className="mt-8 flex flex-wrap gap-2">
-              {services.map((s) => (
+              {[...offers, ...services].map((s) => (
                 <a
                   key={s.id}
                   href={`#${s.id}`}
@@ -95,14 +82,27 @@ export default function ServicesPage() {
         </div>
       </section>
 
+      <section
+        aria-labelledby="offers-heading"
+        className="container-tight py-16 md:py-20"
+      >
+        <h2 id="offers-heading" className="mb-10 text-3xl md:text-4xl">
+          Better software, start to finish
+        </h2>
+        <OfferList />
+      </section>
+
       {services.map((section, i) => (
         <section
           key={section.id}
           id={section.id}
           aria-labelledby={`${section.id}-heading`}
-          className={i % 2 === 1 ? "bg-muted/40 border-y border-border" : ""}
+          className={cn(
+            "scroll-mt-16",
+            i % 2 === 0 && "bg-muted/40 border-y border-border",
+          )}
         >
-          <div className="container-tight py-20 md:py-24 scroll-mt-20">
+          <div className="container-tight py-16 md:py-20">
             <div className="max-w-2xl">
               <h2
                 id={`${section.id}-heading`}
@@ -114,26 +114,13 @@ export default function ServicesPage() {
                 {section.description}
               </p>
             </div>
-            <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
               {section.content.map((item) => (
-                <article
-                  key={item.title}
-                  className="relative rounded-lg border border-border bg-background p-6"
-                >
+                <article key={item.title}>
                   <h3 className="font-semibold text-lg">{item.title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                  <p className="mt-2 text-muted-foreground leading-relaxed">
                     {item.text}
                   </p>
-                  {item.id === "chat" && (
-                    <Button asChild size="sm" variant="accent" className="mt-4">
-                      <Link href="/chat/">{item.cta}</Link>
-                    </Button>
-                  )}
-                  {item.comingSoon && (
-                    <span className="mt-4 inline-block rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                      Coming soon
-                    </span>
-                  )}
                 </article>
               ))}
             </div>
@@ -143,14 +130,13 @@ export default function ServicesPage() {
 
       <section className="container-tight py-20 md:py-28">
         <div className="text-center max-w-2xl mx-auto">
-          <h2 className="text-3xl md:text-4xl">Ready to build something?</h2>
+          <h2 className="text-3xl md:text-4xl">What keeps breaking?</h2>
           <p className="mt-4 text-muted-foreground">
-            Tell us about your problem. We'll tell you honestly whether we're
-            the right fit.
+            Tell us in a sentence or two. We'll reply within one business day.
           </p>
           <div className="mt-8">
             <ContactDialog
-              trigger={<Button size="lg">Start the conversation</Button>}
+              trigger={<Button size="lg">Talk to Miguel</Button>}
             />
           </div>
         </div>

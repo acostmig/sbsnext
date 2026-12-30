@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STATIC_ANSWER } from "./chat";
 import type { Env } from "./env";
 import worker from "./index";
+import { refreshOrWarn, refreshProfile } from "./profile";
+import { buildSystemPrompt } from "./system-prompt";
 
 const ORIGIN = "https://sbsnext.com";
 const baseEnv: Env = {
@@ -115,6 +117,78 @@ describe("chat", () => {
   });
 });
 
+describe("what the bot knows", () => {
+  it("knows the site and how we solve problems, and gives out no personal contacts", () => {
+    const prompt = buildSystemPrompt("");
+    for (const fact of ["Find bugs faster", "Tests are flaky", "submitContactUs"]) {
+      expect(prompt).toContain(fact);
+    }
+    const emails = prompt.match(/[\w.+-]+@[\w.-]+\.\w+/g) ?? [];
+    expect(emails.filter((e) => !e.replace(/\.$/, "").endsWith("@sbsnext.com"))).toEqual([]);
+  });
+
+  const page = `<a href="files/cv.pdf">Resume</a><p>${"About Miguel. ".repeat(120)}</p>`;
+  const resume = (current: string) =>
+    `# cv.pdf\n### Page 1\n**me@home.example | 201-555-0100**\nEXPERIENCE\n${current}\nSBSNext LLC\nFounder Dec 2021 – Present\nHelped clients.\n### Page 2\nOld Place LTD Tester Jan 2015 - Feb 2018 Wrote tests.\nEDUCATION\nBSc`;
+  const acme = "Acme, Inc. Lead Mar 2026 - Present\nSecret project details.";
+
+  /** A fake cache plus the network and PDF reader the refresh uses. */
+  const refreshEnv = (current: string) => {
+    const store = new Map<string, string>();
+    mockFetch({
+      "https://miguel-acosta.com/files/cv.pdf": () => new Response("pdf"),
+      "https://miguel-acosta.com/": () => new Response(page),
+      "https://api.openai.com": noCredits,
+    });
+    const run = vi.fn(async (_model: string, _input: unknown) => ({ response: "ok" }));
+    const env: Env = {
+      ...baseEnv,
+      AI: { run, toMarkdown: async () => ({ data: resume(current) }) },
+      PROFILE_CACHE: {
+        get: async (key: string) => JSON.parse(store.get(key) ?? "null"),
+        put: async (key: string, value: string) => void store.set(key, value),
+      } as unknown as Env["PROFILE_CACHE"],
+    };
+    return { env, run, store };
+  };
+
+  it("uses a refreshed resume without a deploy", async () => {
+    const { env, run } = refreshEnv(acme);
+    await refreshProfile(env);
+    await ask(env);
+    const sent = JSON.stringify(run.mock.calls[0][1]);
+    expect(sent).toContain("Old Place LTD");
+    expect(sent).toContain("Acme, Inc. Mar 2026 - Present");
+    expect(sent).not.toContain("Secret project");
+    expect(sent).not.toContain("me@home.example");
+  });
+
+  it("refuses a resume it can't read safely and keeps the last good copy", async () => {
+    // No company suffix, so the current job can't be told apart.
+    const unclear = "Acme Lead Mar 2026 - Present\nSecret project details.";
+    const good = refreshEnv(acme);
+    await refreshProfile(good.env);
+    const { env, run, store } = refreshEnv(`Early Co LLC Dev Jan 2010 - Feb 2012 Coded. ${unclear}`);
+    store.set("profile", good.store.get("profile") ?? "");
+    await expect(refreshProfile(env)).rejects.toThrow("not recognized");
+    await ask(env);
+    const sent = JSON.stringify(run.mock.calls[0][1]);
+    expect(sent).toContain("Old Place LTD");
+    expect(sent).not.toContain("Secret project");
+  });
+
+  it("complains when there is no copy, or the copy is over a week old", async () => {
+    const { env, store } = refreshEnv("Unknown Lead Mar 2026 - Present");
+    await expect(refreshOrWarn(env)).rejects.toThrow("not recognized");
+    const copy = (days: number) =>
+      store.set("profile", JSON.stringify({ text: "x", refreshedAt: Date.now() - days * 86_400_000 }));
+    copy(2);
+    await expect(refreshOrWarn(env)).resolves.toBeUndefined();
+    copy(9);
+    await expect(refreshOrWarn(env)).rejects.toThrow("not updated for 9 days");
+  });
+});
+
 describe("contact", () => {
   const lead = { name: "Ada", email: "ada@example.com" };
 
@@ -145,7 +219,7 @@ describe("monitoring", () => {
     mockFetch({ "https://api.openai.com": noCredits, "https://api.resend.com/domains": verifiedDomain });
     const res = await deep({ ...baseEnv, AI });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, chat: false, chatBackup: true, email: true });
+    expect(await res.json()).toEqual({ ok: true, chat: false, chatBackup: true, email: true, knowledge: false });
   });
 
   it("is unhealthy when no AI provider works", async () => {
@@ -154,6 +228,11 @@ describe("monitoring", () => {
   });
 
   it("emails an alert naming the failure, and stays quiet otherwise", async () => {
+    // A recent copy, so the resume refresh (not mocked here) isn't reported.
+    const PROFILE_CACHE = {
+      get: async () => ({ text: "x", refreshedAt: Date.now() }),
+      put: async () => {},
+    } as unknown as Env["PROFILE_CACHE"];
     const run = async (openai: () => Response) => {
       const mock = mockFetch({
         [ORIGIN]: () => new Response("page"),
@@ -161,7 +240,7 @@ describe("monitoring", () => {
         "https://api.resend.com/domains": verifiedDomain,
         "https://api.resend.com/emails": () => new Response("{}"),
       });
-      await worker.scheduled({} as ScheduledController, { ...baseEnv, AI });
+      await worker.scheduled({} as ScheduledController, { ...baseEnv, AI, PROFILE_CACHE });
       return mock.mock.calls.filter(([url]) => String(url).endsWith("/emails"));
     };
     expect(await run(() => new Response("{}"))).toHaveLength(0);

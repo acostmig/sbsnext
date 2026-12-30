@@ -1,10 +1,12 @@
-import { Bot, Code2, FlaskConical, Sparkles, Workflow } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Script from "next/script";
 import Link from "next/link";
+import { ContactDialog } from "@/components/contact-dialog";
 import { Hero } from "@/components/hero";
-import { ServiceCard } from "@/components/service-card";
+import { OfferList } from "@/components/offer-list";
 import { Button } from "@/components/ui/button";
-import { clientLogos } from "@/content/services";
+import { homeFaqs, qaPlayer, work } from "@/content/company";
+import { otherClients, services } from "@/content/services";
 import {
   breadcrumbSchema,
   buildMetadata,
@@ -14,38 +16,10 @@ import {
 import { SITE } from "@/lib/utils";
 
 export const metadata = buildMetadata({
-  title: `${SITE.name} — ${SITE.tagline}`,
-  description:
-    "SBSNext ships production AI (RAG, agents, copilots), Playwright test automation, and Next.js full-stack applications. Senior engineers, direct access, no account managers.",
+  title: `${SITE.name}: ${SITE.tagline}`,
+  description: SITE.description,
   path: "/",
 });
-
-const homeFaqs = [
-  {
-    q: "What does SBSNext do?",
-    a: "SBSNext delivers four engineering practices: AI engineering (RAG, agents, domain copilots), test automation (Playwright, AI-generated tests, sandboxed per-commit runs), full-stack development (Next.js 15, React 19, TypeScript, edge deploys), and AI agent enablement for engineering teams.",
-  },
-  {
-    q: "How are you different from other consulting firms?",
-    a: "No account managers, no junior bench, no half-finished pilots. You work directly with the senior engineers doing the work. Our typical first engagement is a 10–14 week deployment that replaces one real workflow — production deploy, measurable outcome, knowledge transfer.",
-  },
-  {
-    q: "What AI services do you offer?",
-    a: "Retrieval-augmented generation (RAG) grounded in your documents and data, multi-step agent workflows with tool orchestration, domain copilots for support/sales/engineering, and AI agent enablement that turns coding tools into senior teammates. We include evals, tracing, cost/latency SLOs, and guardrails on every engagement.",
-  },
-  {
-    q: "What test automation stack do you use?",
-    a: "Playwright-first. Accessibility-tree locators, self-healing tests, AI-generated test cases pushed to Azure DevOps or Jira, sandboxed per-commit runs, API-heavy pyramid, and performance baselines with JMeter and Artillery. We've rebuilt flaky suites into release-blocking systems for NBA streaming and biBERK (Berkshire Hathaway).",
-  },
-  {
-    q: "Do you work with startups or enterprises?",
-    a: "Both. We've delivered for NBA, Berkshire Hathaway companies, John Deere, Medical Mutual of Ohio, Hitachi Solutions, Tranquility AI, Centric Consulting, and Gemini. We're opinionated about fit — if we're not the right team, we'll say so early.",
-  },
-  {
-    q: "Where are you based and who do you serve?",
-    a: "SBSNext is US-based (New Jersey). We serve clients across the United States and Canada, remote-first, with English and Spanish working languages.",
-  },
-];
 
 export default function HomePage() {
   return (
@@ -68,121 +42,125 @@ export default function HomePage() {
       <Hero />
 
       <section
-        aria-labelledby="services-heading"
-        className="container-tight py-20 md:py-28"
+        aria-labelledby="work-heading"
+        className="container-tight pb-20 md:pb-28"
       >
-        <div className="max-w-2xl">
-          <div className="text-sm font-medium text-accent">What we do</div>
-          <h2
-            id="services-heading"
-            className="mt-2 text-3xl md:text-4xl"
-          >
-            Four practices. One standard.
-          </h2>
-          <p className="mt-4 text-muted-foreground leading-relaxed">
-            Senior engineering delivered directly. No account managers, no
-            junior teams learning on your budget, no half-finished pilots.
-          </p>
-        </div>
+        <h2 id="work-heading" className="text-3xl md:text-4xl">
+          Work Miguel has led
+        </h2>
+        <ul className="mt-10 border-t border-border list-none">
+          {work.map((w) => (
+            <li
+              key={w.client}
+              className="grid gap-2 border-b border-border py-8 md:grid-cols-3 md:gap-10"
+            >
+              <div className="font-medium text-accent">{w.client}</div>
+              <div className="md:col-span-2">
+                <h3 className="text-xl md:text-2xl">{w.result}</h3>
+                <p className="mt-2 max-w-xl text-muted-foreground leading-relaxed">
+                  {w.detail}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 text-muted-foreground">
+          He has also worked with {otherClients}.
+        </p>
+      </section>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-2">
-          <ServiceCard
-            icon={<Sparkles className="h-5 w-5" />}
-            title="AI Engineering"
-            description="Production RAG, agent workflows, and domain copilots — with evals, tracing, and guardrails that keep them reliable past launch. Typical first engagement: 10–14 week pilot replacing a real workflow."
-            href="/services/#ai-section"
-          />
-          <ServiceCard
-            icon={<FlaskConical className="h-5 w-5" />}
-            title="Test Automation"
-            description="Playwright-first systems with self-healing locators, AI-generated test cases, and sandboxed per-commit runs. API-heavy pyramid, flaky-test detection, performance baselines on every change."
-            href="/services/#test-section"
-            delay={0.08}
-          />
-          <ServiceCard
-            icon={<Code2 className="h-5 w-5" />}
-            title="Full-Stack Development"
-            description="Next.js 15 App Router, React 19, TypeScript end-to-end, edge deploys on Vercel or Cloudflare. Clean codebases your team will want to keep working in."
-            href="/services/#dev-section"
-            delay={0.16}
-          />
-          <ServiceCard
-            icon={<Workflow className="h-5 w-5" />}
-            title="AI Agent Enablement"
-            description="Your AI coding tools, turned into senior teammates. Custom agents, guardrails, and context engineering so your engineers move 5–10x faster and stop getting generic output."
-            href="/services/#agents-section"
-            delay={0.24}
-          />
+      <section
+        aria-labelledby="product-heading"
+        className="bg-accent text-accent-foreground"
+      >
+        <div className="container-tight py-20 md:py-24">
+          <h2 id="product-heading" className="text-3xl md:text-5xl">
+            We build our own software too
+          </h2>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/80">
+            {qaPlayer}
+          </p>
+          <Button asChild variant="outline" size="lg" className="mt-8 text-foreground">
+            <a href={SITE.qaPlayer}>
+              Try QA Player <ArrowRight className="h-4 w-4" />
+            </a>
+          </Button>
         </div>
       </section>
 
       <section
-        aria-labelledby="clients-heading"
-        className="border-y border-border bg-muted/40"
+        aria-labelledby="offers-heading"
+        className="container-tight py-20 md:py-28"
       >
-        <div className="container-tight py-14">
-          <h2
-            id="clients-heading"
-            className="text-center text-xs uppercase tracking-wider text-muted-foreground"
-          >
-            Delivered for
-          </h2>
-          <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 list-none">
-            {clientLogos.map((logo) => (
-              <li
-                key={logo}
-                className="text-sm md:text-base font-medium text-muted-foreground/80"
+        <h2 id="offers-heading" className="mb-10 text-3xl md:text-4xl">
+          How we can help
+        </h2>
+        <OfferList />
+      </section>
+
+      <section
+        aria-labelledby="services-heading"
+        className="container-tight pb-20 md:pb-28 grid gap-10 md:grid-cols-3"
+      >
+        <h2 id="services-heading" className="text-3xl md:text-4xl">
+          We also do
+        </h2>
+        <ul className="md:col-span-2 border-t border-border list-none">
+          {services.map((s) => (
+            <li key={s.id} className="border-b border-border">
+              <Link
+                href={`/services/#${s.id}`}
+                className="group flex items-center justify-between gap-6 py-5"
               >
-                {logo}
-              </li>
-            ))}
-          </ul>
-        </div>
+                <span>
+                  <span className="block text-lg font-semibold group-hover:text-accent">
+                    {s.title}
+                  </span>
+                  <span className="mt-1 block text-muted-foreground">
+                    {s.summary}
+                  </span>
+                </span>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-accent"
+                  aria-hidden="true"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section
         aria-labelledby="faq-heading"
-        className="container-tight py-20 md:py-24"
+        className="border-t border-border"
       >
-        <div className="max-w-2xl">
-          <div className="text-sm font-medium text-accent">FAQ</div>
-          <h2 id="faq-heading" className="mt-2 text-3xl md:text-4xl">
-            Questions we get a lot.
+        <div className="container-tight py-20 md:py-24">
+          <h2 id="faq-heading" className="text-3xl md:text-4xl">
+            Common questions
           </h2>
-        </div>
-        <div className="mt-10 grid gap-4 md:grid-cols-2">
-          {homeFaqs.map((item) => (
-            <article
-              key={item.q}
-              className="rounded-lg border border-border bg-background p-6"
-            >
-              <h3 className="font-semibold">{item.q}</h3>
-              <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                {item.a}
-              </p>
-            </article>
-          ))}
+          <div className="mt-10 grid gap-x-12 gap-y-10 md:grid-cols-2">
+            {homeFaqs.map((item) => (
+              <article key={item.q}>
+                <h3 className="font-semibold">{item.q}</h3>
+                <p className="mt-2 text-muted-foreground leading-relaxed">
+                  {item.a}
+                </p>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="container-tight py-20 md:py-28">
-        <div className="rounded-xl border border-border bg-muted/40 p-8 md:p-14 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-background border border-border">
-            <Bot className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-6 text-2xl md:text-3xl">
-            Skip the discovery call. Ask our bot anything.
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Our chatbot knows what we do, how we work, and who we've worked
-            with. Built with the same stack we'd build for you — ask it how.
+      <section className="bg-muted/40 border-t border-border -mb-24">
+        <div className="container-tight py-20 md:py-24">
+          <h2 className="text-3xl md:text-4xl">What keeps breaking?</h2>
+          <p className="mt-4 max-w-xl text-lg text-muted-foreground leading-relaxed">
+            Tell us in a sentence or two. We'll reply within one business day.
           </p>
-          <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <Button asChild size="lg">
-              <Link href="/chat/">Start chatting</Link>
-            </Button>
+          <div className="mt-8 flex flex-col sm:flex-row gap-3">
+            <ContactDialog trigger={<Button size="lg">Talk to Miguel</Button>} />
             <Button asChild variant="outline" size="lg">
-              <Link href="/services/">See all services</Link>
+              <Link href="/chat/">Ask our AI assistant</Link>
             </Button>
           </div>
         </div>

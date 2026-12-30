@@ -48,6 +48,16 @@ Once the GH Pages deploy succeeds:
 
 Nameservers stay at AWS.
 
+## When something breaks
+
+- **Chat** tries OpenAI, then Cloudflare Workers AI (free daily allowance), then a fixed reply with contact details. It should never go silent.
+- **What the chatbot knows** comes from `src/content` (same text as the site), miguel-acosta.com, and the resume linked there. The last two are refreshed daily with no deploy needed (`worker/src/profile.ts`); if that keeps failing for 7 days you get an alert, and the last good copy stays in use. Site text updates on deploy. Its behavior and how we solve common problems are in `worker/src/assistant/*.md`.
+- **Daily check** (cron in `worker/wrangler.toml`) tests the pages, both chat providers and email, and emails `CONTACT_TO` only if something fails.
+- **On demand**: open `<worker-url>/health/deep`. Failure details are in the Cloudflare worker logs.
+- **Each deploy** keeps the previous version's files (`scripts/keep-previous-assets.mjs`), so a visitor with an old page cached doesn't get a crash.
+- **Every push** must pass lint, tests and a build before it deploys, then the live site is checked.
+- If chat is on its backup, first check [OpenAI credits](https://platform.openai.com/settings/organization/billing/).
+
 ## Local dev
 
 ```bash

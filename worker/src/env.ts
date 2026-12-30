@@ -11,7 +11,11 @@ export interface Env {
   CONTACT_TO?: string;
   CONTACT_FROM?: string;
   SITE_URL?: string;
-  AI?: { run(model: string, input: unknown): Promise<unknown> };
+  AI?: {
+    run(model: string, input: unknown): Promise<unknown>;
+    toMarkdown?(file: { name: string; blob: Blob }): Promise<{ data?: string }>;
+  };
+  PROFILE_CACHE?: Pick<KVNamespace, "get" | "put">;
   CHAT_LIMITER?: RateLimiter;
   CONTACT_LIMITER?: RateLimiter;
   HEALTH_LIMITER?: RateLimiter;

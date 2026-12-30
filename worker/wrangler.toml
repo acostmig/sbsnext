@@ -5,9 +5,19 @@ compatibility_flags = ["nodejs_compat"]
 
 workers_dev = true
 
+# The assistant's instructions are .md files, bundled as text.
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true
+
 # Backup chat model provider: free daily allowance, billed separately from OpenAI.
 [ai]
 binding = "AI"
+
+# Daily copy of miguel-acosta.com and the resume. Wrangler creates it on first deploy.
+[[kv_namespaces]]
+binding = "PROFILE_CACHE"
 
 # Daily check of the site, chat and email. Emails CONTACT_TO only when something fails.
 [triggers]

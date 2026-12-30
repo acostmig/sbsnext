@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { offers, services } from "@/content/services";
 import { SITE } from "@/lib/utils";
 
 type BuildMetaArgs = {
@@ -170,12 +171,7 @@ export function professionalServiceSchema() {
       { "@type": "Country", name: "United States" },
       { "@type": "Country", name: "Canada" },
     ],
-    serviceType: [
-      "AI Engineering",
-      "Test Automation",
-      "Full-Stack Development",
-      "AI Agent Enablement",
-    ],
+    serviceType: [...offers, ...services].map((s) => s.title),
   };
 }
 

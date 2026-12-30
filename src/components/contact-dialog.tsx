@@ -13,26 +13,32 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
-import { API_URL } from "@/lib/utils";
+import { API_URL, SITE } from "@/lib/utils";
 
 export function ContactDialog({
   trigger,
   open,
   onOpenChange,
+  message,
 }: {
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (o: boolean) => void;
+  /** Starting text for the message box. */
+  message?: string;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  // Set when sending fails: an email draft holding everything they typed.
+  const [draftHref, setDraftHref] = useState<string | null>(null);
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = open !== undefined;
   const isOpen = isControlled ? open : internalOpen;
-  const setOpen = isControlled ? onOpenChange! : setInternalOpen;
+  const setOpen = (isControlled ? onOpenChange : undefined) ?? setInternalOpen;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
+    setDraftHref(null);
     const form = new FormData(e.currentTarget);
     const payload = {
       name: String(form.get("name") || ""),
@@ -46,6 +52,7 @@ export function ContactDialog({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) throw new Error(await res.text());
       toast.success("Thanks! We'll reach out shortly.");
@@ -59,7 +66,17 @@ export function ContactDialog({
       }
     } catch (err) {
       console.error(err);
-      toast.error("Couldn't send. Please try again or email info@sbsnext.com.");
+      const body = [
+        payload.message,
+        payload.name,
+        payload.organization,
+        payload.phone,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      setDraftHref(
+        `mailto:${SITE.email}?subject=${encodeURIComponent(`Inquiry from ${payload.name}`)}&body=${encodeURIComponent(body)}`,
+      );
     } finally {
       setSubmitting(false);
     }
@@ -70,9 +87,9 @@ export function ContactDialog({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Let's talk</DialogTitle>
+          <DialogTitle>What do you need solved?</DialogTitle>
           <DialogDescription>
-            Tell us a bit about what you need — we'll get back within one business day.
+            A sentence or two is plenty. We'll reply within one business day.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-3">
@@ -94,8 +111,22 @@ export function ContactDialog({
           </div>
           <div className="grid gap-1.5">
             <label htmlFor="message" className="text-sm font-medium">Message (optional)</label>
-            <Textarea id="message" name="message" rows={4} />
+            <Textarea
+              id="message"
+              name="message"
+              rows={4}
+              defaultValue={message}
+            />
           </div>
+          {draftHref && (
+            <p role="alert" className="text-sm text-destructive">
+              That didn't send. Try again, or{" "}
+              <a href={draftHref} className="font-medium underline">
+                send it from your own email
+              </a>
+              . We've filled it in for you.
+            </p>
+          )}
           <Button type="submit" disabled={submitting} size="lg" className="mt-2">
             {submitting ? (
               <>

@@ -1,142 +1,154 @@
 export type ServiceItem = {
-  id?: string;
   title: string;
   text: string;
-  cta?: string;
-  comingSoon?: boolean;
 };
 
 export type ServiceSection = {
   id: string;
   title: string;
+  /** One line for the home page. */
+  summary: string;
   description: string;
+  serviceType: string;
   content: ServiceItem[];
 };
 
-export const services: ServiceSection[] = [
+export type Offer = {
+  id: string;
+  title: string;
+  pitch: string;
+  deliverables: string[];
+};
+
+/** The three things we lead with, in the same order as the headline text. */
+export const offers: Offer[] = [
   {
-    id: "ai-section",
-    title: "AI Engineering",
-    description:
-      "Production AI — not demos. We ship RAG, agent workflows, and domain copilots with the evals, tracing, and guardrails that keep them reliable after launch.",
-    content: [
-      {
-        title: "Retrieval-Augmented Generation (RAG)",
-        text: "Vector-backed knowledge systems grounded in your documents, tickets, and databases. Faithfulness evals, citation rendering, and hallucination monitoring so answers stay trustworthy past the demo.",
-      },
-      {
-        title: "Agents & Workflows",
-        text: "Multi-step agents that execute real work — not chat toys. Tool orchestration, tracing, cost and latency SLOs, and guardrails that keep them from going off the rails in production.",
-      },
-      {
-        id: "chat",
-        title: "Domain Copilots",
-        text: "Embedded assistants for support, sales, and engineering productivity. Our own site's chatbot is a live example — ask it anything about SBSNext.",
-        cta: "Try the chatbot",
-      },
-      {
-        title: "Typical engagement",
-        text: "A 10–14 week pilot that replaces one real workflow — measurable outcome, production deploy, knowledge transfer. Not a slideware strategy deck.",
-      },
+    id: "support-section",
+    title: "Find bugs faster",
+    pitch:
+      "We trace a problem through your code, data, and logs until we can explain it, then we fix the cause. We can also set up AI so your own team can investigate the same way.",
+    deliverables: [
+      "The cause, explained in plain English",
+      "A fix, and a test so it stays fixed",
+      "A debugging workflow your team can run",
+      "Ongoing production support if you need it",
     ],
   },
   {
     id: "test-section",
-    title: "Test Automation",
-    description:
-      "Playwright-first test systems engineered for reliability at scale. Self-healing locators, AI-generated cases, sandboxed per-commit runs — so tests stop being the thing that slows you down.",
-    content: [
-      {
-        title: "Playwright Architecture",
-        text: "Accessibility-tree locators, component-level isolation, and flaky-test detection baked in. We design frameworks any engineer on your team can extend without calling us back.",
-      },
-      {
-        title: "AI-Generated Test Cases",
-        text: "Read a user story, generate permutation-rich test cases, push them straight into Azure DevOps or Jira. We built this pattern for a biBERK (Berkshire Hathaway) rating engine: 200+ permutations across 20+ API calls, all automated.",
-      },
-      {
-        title: "Sandboxed Per-Commit Testing",
-        text: "Containerized application-under-test runs locally and on every commit. Developers get real feedback before merge — not a two-day wait for a flaky CI suite.",
-      },
-      {
-        title: "API-Heavy Testing Pyramid",
-        text: "Broad API coverage at lower cost than UI testing. Other test strategies reuse the data setup for seamless integration and less duplication.",
-      },
-      {
-        title: "Performance & Load",
-        text: "JMeter and Artillery with automated baselines and anomaly detection. Critical regressions block the release; noise gets handled at configurable thresholds.",
-      },
-      {
-        title: "Turnarounds",
-        text: "We've taken flaky, distrusted automation suites and rebuilt them into release-blocking systems teams rely on — including NBA streaming tests and insurance-domain UI portals.",
-      },
+    title: "Catch problems before release",
+    pitch:
+      "We build the tests and code reviews that stop bad changes from reaching your customers, including the ones AI wrote.",
+    deliverables: [
+      "Automated tests for your key user journeys",
+      "Senior review of AI-written code",
+      "Load tests that find your limit and what's causing it",
+      "Repairs for test suites nobody trusts",
     ],
   },
+  {
+    id: "data-section",
+    title: "See what's really happening",
+    pitch:
+      "We set up analytics and monitoring that show what's failing, what's slow, and what your customers actually use.",
+    deliverables: [
+      "Reports built around the questions you ask",
+      "Alerts when something breaks",
+      "Data checked for errors before you see it",
+    ],
+  },
+];
+
+/** Everything else, listed under "We also do". */
+export const services: ServiceSection[] = [
   {
     id: "dev-section",
-    title: "Full-Stack Development",
+    title: "Software & Internal Tools",
+    summary: "Replace the spreadsheet everyone is afraid to touch.",
     description:
-      "Next.js 15, React 19, TypeScript end-to-end, edge deploys on Vercel or Cloudflare. Clean architecture your team will want to keep working in — not a handoff that rots in six months.",
+      "We build tools for your own team and products for your customers.",
+    serviceType: "Custom Software Development",
     content: [
       {
-        title: "Modern Web & APIs",
-        text: "Next.js App Router with React Server Components, tRPC for type-safe APIs, Drizzle for the data layer. Server components where they help, client where they're needed — not cargo-culted.",
+        title: "Internal tools",
+        text: "Software that fits the way your team already works. Routine jobs take minutes, and nobody has to wait for an engineer.",
       },
       {
-        title: "Edge & Cloud",
-        text: "Deploy to Vercel, Cloudflare Workers, AWS, or Azure. We choose based on your latency, cost, and compliance constraints — not because we're certified in one.",
+        title: "Web apps and APIs",
+        text: "Customer-facing products and the systems behind them, built to be easy to change later.",
       },
       {
-        title: "Enterprise Backends",
-        text: "C# / .NET and Python when the workload calls for it. IaC'd pipelines in Azure DevOps or GitHub Actions, Kubernetes when it's the right tool, not before.",
-      },
-      {
-        title: "Codebases that age well",
-        text: "Typed end-to-end, tested, documented where it matters. We leave your team with something they can extend without us — that's the point.",
+        title: "Code you can keep",
+        text: "You own the code, and it comes with tests and documentation. Your team can maintain it without us.",
       },
     ],
   },
   {
-    id: "agents-section",
-    title: "AI Agent Enablement",
+    id: "ai-section",
+    title: "Custom AI",
+    summary: "Assistants and agents built for one job.",
     description:
-      "Your team is using AI coding tools and getting generic output. We turn those tools into senior teammates — agents that know your codebase, your standards, and your workflow, so your engineers move 5–10x faster.",
+      "AI built for your staff or your product. If you don't need AI, we'll tell you.",
+    serviceType: "Artificial Intelligence Engineering",
     content: [
       {
-        title: "Agent Architecture Audit",
-        text: "We review how your team actually uses AI coding tools today — where they help, where they hallucinate, where engineers have given up. You leave with a concrete roadmap, not a framework diagram.",
+        title: "Assistants",
+        text: "They search your documents, tickets, and databases. Every answer links to its source, so people can check it.",
       },
       {
-        title: "Custom Agents for Your Workflow",
-        text: "Review agents, migration agents, test generators, deployment assistants — each tuned to your stack, your conventions, and the specific problems your team hits weekly. No generic prompts.",
+        title: "Agents",
+        text: "They work through a multi-step job in the systems you already use, and stop for a person's approval where you want one.",
       },
       {
-        title: "Guardrails & Context Engineering",
-        text: "The difference between a useful agent and a dangerous one is context and constraints. We design both — codebase maps the AI actually reads, pre-action checks, post-action verifications.",
+        title: "AI for your engineers",
+        text: "We set up the AI coding tools you already pay for to follow your codebase and your standards, then train your team.",
       },
       {
-        title: "Tool Integration",
-        text: "Connect AI tools to Jira, Postgres, observability stacks, your internal APIs. Context is the multiplier — an agent with access to your real data stops guessing and starts executing.",
+        title: "AI quality evaluation",
+        text: "We test how often your AI gets it right and show you where it fails, so you know whether it's ready to launch.",
+      },
+    ],
+  },
+  {
+    id: "cloud-section",
+    title: "Cloud & DevOps",
+    summary: "Make releases boring.",
+    description:
+      "We set up your cloud and automate your releases, so shipping a change is no longer an event.",
+    serviceType: "Cloud and DevOps Engineering",
+    content: [
+      {
+        title: "Delivery pipelines",
+        text: "Every change is built, tested, and released the same way, with no manual steps to forget.",
       },
       {
-        title: "Team Enablement",
-        text: "We don't just build the agents and disappear. Your engineers learn to author, debug, and evolve their own — so the system compounds after we're gone.",
+        title: "Cloud environments",
+        text: "Setups that fit your budget and compliance rules. They're defined in code, so you can see what changed and when.",
+      },
+    ],
+  },
+  {
+    id: "delivery-section",
+    title: "Technical Writing & Coordination",
+    summary: "Keep everyone on the same page.",
+    description:
+      "Projects stall when people can't follow what's going on. We explain it clearly and keep the work moving.",
+    serviceType: "Technical Writing and Project Coordination",
+    content: [
+      {
+        title: "Technical writing",
+        text: "Documentation written by engineers who understand the system, in language your customers can follow.",
       },
       {
-        title: "Proof of concept",
-        text: "This website — copy, components, chatbot, worker, deploys — was built end-to-end using the same patterns we deploy for clients. We use what we sell.",
+        title: "Project coordination",
+        text: "An engineer runs the project, so your technical questions get answered on the spot.",
       },
     ],
   },
 ];
 
-export const clientLogos = [
-  "NBA",
-  "Hitachi Solutions",
-  "John Deere",
-  "Berkshire Hathaway",
-  "Medical Mutual of Ohio",
-  "Tranquility AI",
-  "Centric Consulting",
-  "Gemini",
-] as const;
+export const tools =
+  "Playwright, .NET, AWS, and Azure";
+
+export const otherClients =
+  "Medical Mutual of Ohio, Centric Consulting, and Gemini";

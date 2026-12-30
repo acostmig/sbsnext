@@ -3,8 +3,9 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # Only docs at the top level: the assistant's wording is in worker/src/assistant/*.md.
     paths-ignore:
-      - "**.md"
+      - "*.md"
   pull_request:
   workflow_dispatch:
 
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   check:
-    name: Test & build
+    name: Lint, test & build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +34,7 @@ jobs:
             pnpm-lock.yaml
             worker/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm build
       - run: pnpm install --frozen-lockfile
         working-directory: worker
@@ -113,6 +115,10 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://sbsnext.com
         run: pnpm build
 
+      # A page cached before this deploy still asks for the old files.
+      - name: Keep the previous version's files
+        run: node scripts/keep-previous-assets.mjs
+
       - name: Add .nojekyll
         run: touch out/.nojekyll
 
@@ -150,4 +156,5 @@ jobs:
           echo "$report"
           echo "$report" | jq -e '.chat' > /dev/null || echo "::warning::OpenAI is failing (check credits); chat is on its backup"
           echo "$report" | jq -e '.chatBackup' > /dev/null || echo "::warning::The Cloudflare AI backup is failing"
+          echo "$report" | jq -e '.knowledge' > /dev/null || echo "::warning::Could not refresh what the chatbot knows; it keeps the last good copy, if there is one"
           echo "$report" | jq -e '.ok' > /dev/null

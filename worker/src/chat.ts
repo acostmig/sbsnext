@@ -3,7 +3,8 @@ import { streamText, tool } from "ai";
 import { z } from "zod";
 import { sendContactEmail } from "./email";
 import type { Env } from "./env";
-import { backupPromptSuffix, systemPrompt } from "./system-prompt";
+import { getProfileText } from "./profile";
+import { backupPromptSuffix, buildSystemPrompt } from "./system-prompt";
 
 /**
  * Chat never depends on a single provider. Order:
@@ -48,15 +49,16 @@ export async function chatStream(
   env: Env,
   messages: ChatMessage[],
 ): Promise<{ provider: string; body: ReadableStream<Uint8Array> }> {
+  const systemPrompt = buildSystemPrompt(await getProfileText(env));
   try {
-    return { provider: "openai", body: await openAiStream(env, messages) };
+    return { provider: "openai", body: await openAiStream(env, systemPrompt, messages) };
   } catch (err) {
     console.error("chat: openai unavailable", describeError(err));
   }
 
   for (const model of env.AI ? BACKUP_MODELS : []) {
     try {
-      const text = await runBackupModel(env, model, messages);
+      const text = await runBackupModel(env, model, systemPrompt + backupPromptSuffix, messages);
       return { provider: model, body: textStream(text) };
     } catch (err) {
       console.error("chat: backup unavailable", model, describeError(err));
@@ -66,14 +68,14 @@ export async function chatStream(
   return { provider: "static", body: textStream(STATIC_ANSWER) };
 }
 
-export const STATIC_ANSWER = `Our AI assistant is offline right now, but we're still here. SBSNext builds AI features, test automation, and full-stack applications.
+export const STATIC_ANSWER = `Our AI assistant is offline right now, but we're still here. SBSNext helps teams find bugs faster, catch problems before release, and see what's really happening in production.
 
 - See [our services](https://sbsnext.com/services/)
 - Email [info@sbsnext.com](mailto:info@sbsnext.com) or call [(551) 294-4913](tel:+15512944913)
 
 Tell us what you're trying to fix and we'll reply within one business day.`;
 
-async function openAiStream(env: Env, messages: ChatMessage[]) {
+async function openAiStream(env: Env, systemPrompt: string, messages: ChatMessage[]) {
   if (!env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not set");
   const openai = createOpenAI({ apiKey: env.OPENAI_API_KEY });
   const abort = new AbortController();
@@ -99,7 +101,9 @@ async function openAiStream(env: Env, messages: ChatMessage[]) {
           name: z.string().describe("user's name, or 'Guest' if unknown"),
           email: z.string().email().describe("user's email address"),
           phone: z.string().optional().describe("user's phone number if provided"),
-          message: z.string().optional().describe("brief summary of what they want"),
+          message: z.string().optional().describe(
+              "Brief for Miguel, from what the visitor actually said: the problem, how often it happens or what it costs them, their tools, and what they want next. Leave out anything they didn't mention.",
+            ),
         }),
         execute: async (args) => {
           const sent = await sendContactEmail(env, {
@@ -159,11 +163,12 @@ async function openAiStream(env: Env, messages: ChatMessage[]) {
 export async function runBackupModel(
   env: Env,
   model: string,
+  system: string,
   messages: ChatMessage[],
 ): Promise<string> {
   if (!env.AI) throw new Error("AI binding not set");
   const run = env.AI.run(model, {
-    messages: [{ role: "system", content: systemPrompt + backupPromptSuffix }, ...messages],
+    messages: [{ role: "system", content: system }, ...messages],
     max_tokens: MAX_OUTPUT_TOKENS,
   });
   const text = extractText(await withTimeout(run, BACKUP_TIMEOUT_MS)).trim();
