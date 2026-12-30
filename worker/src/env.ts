@@ -16,6 +16,7 @@ export interface Env {
     toMarkdown?(file: { name: string; blob: Blob }): Promise<{ data?: string }>;
   };
   PROFILE_CACHE?: Pick<KVNamespace, "get" | "put">;
+  CHAT_LOG?: Pick<KVNamespace, "get" | "put" | "list">;
   CHAT_LIMITER?: RateLimiter;
   CONTACT_LIMITER?: RateLimiter;
   HEALTH_LIMITER?: RateLimiter;

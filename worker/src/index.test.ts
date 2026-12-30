@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { STATIC_ANSWER } from "./chat";
+import { WEEKLY_CRON } from "./chat-log";
 import type { Env } from "./env";
 import worker from "./index";
 import { refreshOrWarn, refreshProfile } from "./profile";
@@ -186,6 +188,104 @@ describe("what the bot knows", () => {
     await expect(refreshOrWarn(env)).resolves.toBeUndefined();
     copy(9);
     await expect(refreshOrWarn(env)).rejects.toThrow("not updated for 9 days");
+  });
+});
+
+describe("saved chats", () => {
+  type Entry = { value: string; metadata: { updatedAt: number }; ttl?: number };
+  const setup = () => {
+    const store = new Map<string, Entry>();
+    const CHAT_LOG = {
+      get: async (key: string) => JSON.parse(store.get(key)?.value ?? "null"),
+      put: async (key: string, value: string, o: { metadata: Entry["metadata"]; expirationTtl: number }) =>
+        void store.set(key, { value, metadata: o.metadata, ttl: o.expirationTtl }),
+      list: async () => ({
+        keys: [...store].map(([name, e]) => ({ name, metadata: e.metadata })),
+        list_complete: true,
+      }),
+    } as unknown as NonNullable<Env["CHAT_LOG"]>;
+    return { store, env: { ...baseEnv, CHAT_LOG } as Env };
+  };
+  const chat = async (env: Env, body: object) => {
+    const pending: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => void pending.push(p) } as unknown as ExecutionContext;
+    const res = await worker.fetch(
+      new Request("https://api.test/api/chat", {
+        method: "POST",
+        headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "Our tests are flaky" }], ...body }),
+      }),
+      env,
+      ctx,
+    );
+    const text = await res.text();
+    await Promise.all(pending);
+    return text;
+  };
+
+  it("saves the whole conversation for 90 days, and skips automated checks", async () => {
+    mockFetch({ "https://api.openai.com": () => openAiReply("Count the real failures") });
+    const { store, env } = setup();
+    expect(await chat(env, { id: "abcd1234efgh" })).toContain("Count the real failures");
+    const saved = store.get("chat:abcd1234efgh");
+    expect(JSON.parse(saved?.value ?? "").messages).toEqual([
+      { role: "user", content: "Our tests are flaky" },
+      { role: "assistant", content: "Count the real failures" },
+    ]);
+    expect(saved?.ttl).toBe(90 * 24 * 60 * 60);
+    await chat(env, {});
+    await chat(env, { id: "../bad key" });
+    expect(store.size).toBe(1);
+  });
+
+  it("still answers when saving fails", async () => {
+    mockFetch({ "https://api.openai.com": () => openAiReply("Still here") });
+    const { env } = setup();
+    if (env.CHAT_LOG) env.CHAT_LOG.put = async () => Promise.reject(new Error("storage down"));
+    expect(await chat(env, { id: "abcd1234efgh" })).toContain("Still here");
+  });
+
+  const weekly = async (env: Env, openai: () => Response) => {
+    const mock = mockFetch({
+      "https://api.openai.com": openai,
+      "https://api.resend.com/emails": () => new Response("{}"),
+    });
+    await worker.scheduled({ cron: WEEKLY_CRON } as ScheduledController, env);
+    const emails = mock.mock.calls.filter(([url]) => String(url).endsWith("/emails"));
+    return emails.map(([, init]) => JSON.parse(String(init?.body)));
+  };
+  const save = (store: Map<string, Entry>, id: string, daysAgo: number, content: string) =>
+    store.set(`chat:${id}`, {
+      value: JSON.stringify({ provider: "openai", messages: [{ role: "user", content }] }),
+      metadata: { updatedAt: Date.now() - daysAgo * 86_400_000 },
+    });
+
+  it("emails a weekly summary without visitors' contact details", async () => {
+    const { store, env } = setup();
+    expect(await weekly(env, noCredits)).toHaveLength(0);
+    save(store, "thisweek1", 2, "Flaky tests, call 201-555-0100");
+    save(store, "lastmonth", 30, "Old question");
+    const reply = Response.json({
+      id: "1", created: 1, model: "m",
+      choices: [{ index: 0, message: { role: "assistant", content: "Flaky tests, ada@example.com (chat:thisweek1)" }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 1, completion_tokens: 1 },
+    });
+    const [email] = await weekly(env, () => reply);
+    expect(email.subject).toContain("1 chat this week");
+    expect(email.text).toContain("(chat:thisweek1)");
+    expect(email.text).not.toContain("ada@example.com");
+  });
+
+  it("falls back to the opening questions when the AI is down", async () => {
+    const { store, env } = setup();
+    save(store, "thisweek1", 2, "Flaky tests, call 201-555-0100");
+    const [email] = await weekly(env, noCredits);
+    expect(email.text).toContain("Flaky tests");
+    expect(email.text).not.toContain("201-555-0100");
+  });
+
+  it("runs on a schedule Cloudflare knows about", () => {
+    expect(readFileSync("wrangler.toml", "utf8")).toContain(`"${WEEKLY_CRON}"`);
   });
 });
 

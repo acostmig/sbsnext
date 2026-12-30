@@ -36,6 +36,7 @@ export const SITE = {
     "Load testing",
     "Playwright automation",
     "Product analytics",
+    "Customer health scores",
     "Application monitoring",
     "Internal tools development",
     "Custom AI agents",

@@ -19,9 +19,14 @@ binding = "AI"
 [[kv_namespaces]]
 binding = "PROFILE_CACHE"
 
-# Daily check of the site, chat and email. Emails CONTACT_TO only when something fails.
+# Chats with the assistant, each deleted after 90 days (worker/src/chat-log.ts).
+[[kv_namespaces]]
+binding = "CHAT_LOG"
+
+# Daily: checks the site, chat and email. Emails CONTACT_TO only when something fails.
+# Mondays: emails a summary of the week's chats.
 [triggers]
-crons = ["0 13 * * *"]
+crons = ["0 13 * * *", "0 14 * * MON"]
 
 [observability]
 enabled = true

@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 
 const SITE = process.env.LIVE_SITE || "https://sbsnext.com";
 const OUT = "out";
-const PAGES = ["/", "/services/", "/about/", "/chat/"];
+const PAGES = ["/", "/services/", "/about/", "/chat/", "/privacy/"];
 const get = (path) =>
   fetch(SITE + path, { signal: AbortSignal.timeout(20_000) });
 

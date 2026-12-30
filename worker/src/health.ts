@@ -5,7 +5,7 @@ import { refreshOrWarn, refreshProfile } from "./profile";
 
 type Check = { name: string; ok: boolean; detail: string };
 
-const SITE_PATHS = ["/", "/services/",  "/about/", "/chat/"];
+const SITE_PATHS = ["/", "/services/",  "/about/", "/chat/", "/privacy/"];
 
 async function check(name: string, run: () => Promise<void>): Promise<Check> {
   try {

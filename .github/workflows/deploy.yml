@@ -138,7 +138,7 @@ jobs:
     steps:
       - name: Pages load
         run: |
-          for path in / /services/ /about/ /chat/; do
+          for path in / /services/ /about/ /chat/ /privacy/; do
             curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null "https://sbsnext.com$path"
             echo "ok $path"
           done

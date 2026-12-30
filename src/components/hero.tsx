@@ -25,7 +25,7 @@ export function Hero() {
           <ContactDialog
             trigger={
               <Button size="lg">
-                Talk to Miguel <ArrowRight className="h-4 w-4" />
+                Tell us what's breaking <ArrowRight className="h-4 w-4" />
               </Button>
             }
           />

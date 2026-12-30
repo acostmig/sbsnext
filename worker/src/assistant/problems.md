@@ -41,6 +41,12 @@
 - We would: Load test past the expected peak until we find the real limit, not just check that the expected traffic is OK. Then identify the bottlenecks causing it, so the team knows how much room they have and what to fix first.
 - Past work: No client example. If asked whether we've done this before, say "I don't have a client example to point to, but Miguel can talk you through load testing experience."
 
+## Don't know who's using the product, or who's about to leave
+
+- Check first: Pick five customers who left and look at their last two months: how often they logged in, what they stopped using, what they complained about. Whatever changed first is the start of a health score.
+- We would: Track what customers do in the product, collect their feedback where they give it, including on AI answers, and combine it into one health score per account. Then alert the team when an account starts to slip, and train them to adjust the score as they learn.
+- Past work: No client example. If asked whether we've done this before, say "I don't have a client example to point to, but Miguel can talk you through relevant experience."
+
 ## No clear view of what's happening in production
 
 - Check first: Write down the questions you can't answer today, such as what fails most or which features people use.

@@ -30,7 +30,7 @@ export function buildProfile(html: string, resume: string) {
 }
 
 /** The bot shares the company's contact details, never Miguel's personal ones. */
-function redact(text: string) {
+export function redact(text: string) {
   return text
     .replace(/[\w.+-]+@(?!sbsnext\.com)[\w-]+(\.[\w-]+)+/g, "")
     .replace(/\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}/g, "");

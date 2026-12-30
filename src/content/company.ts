@@ -26,7 +26,7 @@ export const work = [
 export const homeFaqs = [
   {
     q: "What does SBSNext do?",
-    a: "We help teams ship software that works. We track down what's breaking, build the tests and reviews that catch problems before release, and set up analytics that show what's happening in production.",
+    a: "We help teams ship software that works. We track down what's breaking, build the tests and reviews that catch problems before release, and set up analytics that show how customers use your product and which ones need attention.",
   },
   {
     q: "Can you check code that AI wrote?",

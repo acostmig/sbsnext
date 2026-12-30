@@ -4,7 +4,7 @@ import { buildMetadata } from "@/lib/seo";
 export const metadata = buildMetadata({
   title: "Chat with the SBSNext AI Assistant",
   description:
-    "Ask our AI assistant anything about SBSNext — services, engagements, stack, track record. Built on the same pattern we ship for clients.",
+    "Describe what keeps breaking, or ask what SBSNext does and who we've worked with.",
   path: "/chat/",
   noIndex: true,
 });

@@ -2,6 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { ArrowUp, Bot, Loader2, RotateCcw, User } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -141,6 +142,12 @@ export function Chat() {
             <ArrowUp className="h-4 w-4" />
           </Button>
         </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Chats are saved for 90 days so we can improve our answers.{" "}
+          <Link href="/privacy/" className="underline hover:text-foreground">
+            Privacy
+          </Link>
+        </p>
       </form>
     </div>
   );

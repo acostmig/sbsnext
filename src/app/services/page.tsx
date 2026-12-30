@@ -136,7 +136,7 @@ export default function ServicesPage() {
           </p>
           <div className="mt-8">
             <ContactDialog
-              trigger={<Button size="lg">Talk to Miguel</Button>}
+              trigger={<Button size="lg">Send us a message</Button>}
             />
           </div>
         </div>

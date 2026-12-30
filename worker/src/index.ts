@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chatStream, parseMessages } from "./chat";
+import { conversationId, saveChat, WEEKLY_CRON, weeklySummary } from "./chat-log";
 import { sendContactEmail } from "./email";
 import type { Env, RateLimiter } from "./env";
 import { dailyCheck, healthReport } from "./health";
@@ -39,7 +40,7 @@ const ContactSchema = z.object({
 });
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     const origin = request.headers.get("Origin");
     const headers = corsHeaders(origin, env);
@@ -71,15 +72,16 @@ export default {
       }
 
       const json = await request.json().catch(() => null);
-      return isChat ? await handleChat(json, env, headers) : await handleContact(json, env, headers);
+      return isChat ? await handleChat(json, env, headers, ctx) : await handleContact(json, env, headers);
     } catch (err) {
       console.error("unhandled", err);
       return fail(500, "Internal error");
     }
   },
 
-  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
-    await dailyCheck(env);
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === WEEKLY_CRON) await weeklySummary(env);
+    else await dailyCheck(env);
   },
 };
 
@@ -92,14 +94,27 @@ async function handleContact(json: unknown, env: Env, headers: Record<string, st
   return Response.json(result, { status: result.ok ? 200 : 502, headers });
 }
 
-async function handleChat(json: unknown, env: Env, headers: Record<string, string>) {
+async function handleChat(
+  json: unknown,
+  env: Env,
+  headers: Record<string, string>,
+  ctx?: ExecutionContext,
+) {
   const messages = parseMessages(json);
   if (!messages) {
     return Response.json({ ok: false, error: "Invalid messages" }, { status: 400, headers });
   }
   const { provider, body } = await chatStream(env, messages);
   console.log("chat answered by", provider);
-  return new Response(body, {
+
+  let reply = body;
+  const id = conversationId(json);
+  if (id && ctx && env.CHAT_LOG) {
+    const [visitor, copy] = body.tee();
+    reply = visitor;
+    ctx.waitUntil(saveChat(env, id, provider, messages, copy));
+  }
+  return new Response(reply, {
     headers: {
       ...headers,
       "Content-Type": "text/plain; charset=utf-8",

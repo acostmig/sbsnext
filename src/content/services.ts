@@ -52,15 +52,42 @@ export const offers: Offer[] = [
     pitch:
       "We set up analytics and monitoring that show what's failing, what's slow, and what your customers actually use.",
     deliverables: [
-      "Reports built around the questions you ask",
+      "How customers actually use your product",
+      "Feedback on your AI's answers, tracked over time",
+      "A health score for each customer account, so you see who's at risk",
       "Alerts when something breaks",
-      "Data checked for errors before you see it",
     ],
   },
 ];
 
 /** Everything else, listed under "We also do". */
 export const services: ServiceSection[] = [
+  {
+    id: "analytics-section",
+    title: "Customer Analytics",
+    summary: "Know who's getting value, and who's about to leave.",
+    description:
+      "We build the tracking that shows how customers use your product, what they think of it, and which accounts need attention.",
+    serviceType: "Customer and Product Analytics",
+    content: [
+      {
+        title: "Behavior tracking",
+        text: "Which features people use, where they give up, and what changed after your last release.",
+      },
+      {
+        title: "Feedback on your AI",
+        text: "Customers rate an answer right where they read it. You see which ones fail and what to fix first.",
+      },
+      {
+        title: "Account health scores",
+        text: "One score per customer, built from how they use the product and what they tell you, so your team can step in before they leave.",
+      },
+      {
+        title: "Reports and alerts",
+        text: "The numbers your team needs each week, checked for errors, and a message when one moves the wrong way.",
+      },
+    ],
+  },
   {
     id: "dev-section",
     title: "Software & Internal Tools",
