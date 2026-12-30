@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { chatStream, parseMessages } from "./chat";
-import { conversationId, saveChat, WEEKLY_CRON, weeklySummary } from "./chat-log";
-import { sendContactEmail } from "./email";
+import { chatKey, chatsBy, saveChat, visitorOf, WEEKLY_CRON, weeklySummary } from "./chat-log";
+import { type ContactPayload, sendContactEmail } from "./email";
 import type { Env, RateLimiter } from "./env";
 import { dailyCheck, healthReport } from "./health";
 
@@ -85,12 +85,17 @@ export default {
   },
 };
 
+/** Adds what the visitor has already asked the assistant from the same browser. */
+async function sendContact(env: Env, contact: ContactPayload, visitor: string | null) {
+  return sendContactEmail(env, { ...contact, chats: await chatsBy(env, visitor) });
+}
+
 async function handleContact(json: unknown, env: Env, headers: Record<string, string>) {
   const parsed = ContactSchema.safeParse(json);
   if (!parsed.success) {
     return Response.json({ ok: false, error: parsed.error.issues }, { status: 400, headers });
   }
-  const result = await sendContactEmail(env, parsed.data);
+  const result = await sendContact(env, parsed.data, visitorOf(json));
   return Response.json(result, { status: result.ok ? 200 : 502, headers });
 }
 
@@ -104,15 +109,17 @@ async function handleChat(
   if (!messages) {
     return Response.json({ ok: false, error: "Invalid messages" }, { status: 400, headers });
   }
-  const { provider, body } = await chatStream(env, messages);
+  const { provider, body } = await chatStream(env, messages, (contact) =>
+    sendContact(env, contact, visitorOf(json)),
+  );
   console.log("chat answered by", provider);
 
   let reply = body;
-  const id = conversationId(json);
-  if (id && ctx && env.CHAT_LOG) {
+  const key = chatKey(json);
+  if (key && ctx && env.CHAT_LOG) {
     const [visitor, copy] = body.tee();
     reply = visitor;
-    ctx.waitUntil(saveChat(env, id, provider, messages, copy));
+    ctx.waitUntil(saveChat(env, key, provider, messages, copy));
   }
   return new Response(reply, {
     headers: {

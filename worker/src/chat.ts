@@ -1,7 +1,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { streamText, tool } from "ai";
 import { z } from "zod";
-import { sendContactEmail } from "./email";
+import type { ContactPayload, SendResult } from "./email";
 import type { Env } from "./env";
 import { getProfileText } from "./profile";
 import { backupPromptSuffix, buildSystemPrompt } from "./system-prompt";
@@ -15,6 +15,10 @@ import { backupPromptSuffix, buildSystemPrompt } from "./system-prompt";
  */
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
+type SendContact = (contact: ContactPayload) => Promise<SendResult>;
+
+/** Also how a saved chat is marked as one where we got contact details (chat-log.ts). */
+export const CONTACT_SENT = "Contact info submitted. Miguel will reach out within one business day.";
 
 export const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
 export const BACKUP_MODELS = [
@@ -48,10 +52,11 @@ export function parseMessages(json: unknown): ChatMessage[] | null {
 export async function chatStream(
   env: Env,
   messages: ChatMessage[],
+  sendContact: SendContact,
 ): Promise<{ provider: string; body: ReadableStream<Uint8Array> }> {
   const systemPrompt = buildSystemPrompt(await getProfileText(env));
   try {
-    return { provider: "openai", body: await openAiStream(env, systemPrompt, messages) };
+    return { provider: "openai", body: await openAiStream(env, systemPrompt, messages, sendContact) };
   } catch (err) {
     console.error("chat: openai unavailable", describeError(err));
   }
@@ -75,7 +80,12 @@ export const STATIC_ANSWER = `Our AI assistant is offline right now, but we're s
 
 Tell us what you're trying to fix and we'll reply within one business day.`;
 
-async function openAiStream(env: Env, systemPrompt: string, messages: ChatMessage[]) {
+async function openAiStream(
+  env: Env,
+  systemPrompt: string,
+  messages: ChatMessage[],
+  sendContact: SendContact,
+) {
   if (!env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY not set");
   const openai = createOpenAI({ apiKey: env.OPENAI_API_KEY });
   const abort = new AbortController();
@@ -110,14 +120,14 @@ async function openAiStream(env: Env, systemPrompt: string, messages: ChatMessag
             ),
         }),
         execute: async (args) => {
-          const sent = await sendContactEmail(env, {
+          const sent = await sendContact({
             name: args.name || "Guest",
             email: args.email,
             phone: args.phone,
             message: args.message || "Submitted via chatbot",
           });
           return sent.ok
-            ? "Contact info submitted. Miguel will reach out within one business day."
+            ? CONTACT_SENT
             : "Could not submit contact info; ask the user to email info@sbsnext.com instead.";
         },
       }),

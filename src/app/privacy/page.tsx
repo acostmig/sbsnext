@@ -18,6 +18,14 @@ const sections = [
     ],
   },
   {
+    title: "How we link your chats",
+    body: [
+      "The first time you chat or send us a message, we save a random ID in your browser. It tells us which chats came from the same browser. It isn't created if you only read the site, and we don't use it for ads.",
+      "If you then contact us, through the assistant or the contact form, we link your chats from that browser to you, so we know what you've already asked. The email we get shows when each of your recent chats took place and how it started.",
+      "Clearing this site's data in your browser removes the ID. Your next chat gets a new one.",
+    ],
+  },
+  {
     title: "When you send us a message",
     body: [
       "The contact form emails us what you enter: your name, email, message, and your phone number and company if you add them. We use it to reply to you, and it stays in our email like any other message.",
@@ -63,8 +71,8 @@ export default function PrivacyPage() {
             <a href={`mailto:${SITE.email}`} className="underline hover:text-foreground">
               {SITE.email}
             </a>
-            . For a chat, tell us roughly when it was and what it was about, because
-            we don't link chats to who you are.
+            . If you never gave us your contact details, tell us roughly when you
+            chatted and what it was about, so we can find it.
           </p>
         </section>
         <p className="mt-12 text-sm text-muted-foreground">

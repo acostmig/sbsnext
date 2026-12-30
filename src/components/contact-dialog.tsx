@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { API_URL, SITE } from "@/lib/utils";
+import { visitorId } from "@/lib/visitor";
 
 export function ContactDialog({
   trigger,
@@ -46,6 +47,7 @@ export function ContactDialog({
       email: String(form.get("email") || ""),
       phone: String(form.get("phone") || ""),
       message: String(form.get("message") || ""),
+      visitor: visitorId(),
     };
     try {
       const res = await fetch(`${API_URL}/api/contact`, {
@@ -136,6 +138,13 @@ export function ContactDialog({
               "Send message"
             )}
           </Button>
+          <p className="text-xs text-muted-foreground">
+            We'll also see any chats you've had with our assistant from this
+            browser.{" "}
+            <a href="/privacy/" target="_blank" rel="noreferrer" className="underline hover:text-foreground">
+              Privacy
+            </a>
+          </p>
         </form>
       </DialogContent>
     </Dialog>

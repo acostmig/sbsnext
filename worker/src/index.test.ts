@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { STATIC_ANSWER } from "./chat";
-import { WEEKLY_CRON } from "./chat-log";
+import { CONTACT_SENT, STATIC_ANSWER } from "./chat";
+import { saveChat, WEEKLY_CRON } from "./chat-log";
 import type { Env } from "./env";
 import worker from "./index";
 import { refreshOrWarn, refreshProfile } from "./profile";
@@ -199,8 +199,10 @@ describe("saved chats", () => {
       get: async (key: string) => JSON.parse(store.get(key)?.value ?? "null"),
       put: async (key: string, value: string, o: { metadata: Entry["metadata"]; expirationTtl: number }) =>
         void store.set(key, { value, metadata: o.metadata, ttl: o.expirationTtl }),
-      list: async () => ({
-        keys: [...store].map(([name, e]) => ({ name, metadata: e.metadata })),
+      list: async ({ prefix }: { prefix: string }) => ({
+        keys: [...store]
+          .filter(([name]) => name.startsWith(prefix))
+          .map(([name, e]) => ({ name, metadata: e.metadata })),
         list_complete: true,
       }),
     } as unknown as NonNullable<Env["CHAT_LOG"]>;
@@ -236,6 +238,54 @@ describe("saved chats", () => {
     await chat(env, {});
     await chat(env, { id: "../bad key" });
     expect(store.size).toBe(1);
+  });
+
+  const contactEmail = async (env: Env, body: object) => {
+    const mock = mockFetch({ "https://api.resend.com/emails": () => new Response("{}") });
+    const res = await post("/api/contact", { name: "Ada", email: "ada@example.com", ...body }, env);
+    expect(res.status).toBe(200);
+    return JSON.parse(String(mock.mock.calls[0][1]?.body)).html as string;
+  };
+
+  it("lists earlier chats from the same browser in the contact email, and nobody else's", async () => {
+    mockFetch({ "https://api.openai.com": () => openAiReply("ok") });
+    const { store, env } = setup();
+    await chat(env, { id: "conversation1", visitor: "visitor-ada" });
+    await chat(env, {
+      id: "conversation2",
+      visitor: "visitor-bob",
+      messages: [{ role: "user", content: "Bob's secret" }],
+    });
+    expect([...store.keys()]).toEqual([
+      "chat:visitor-ada:conversation1",
+      "chat:visitor-bob:conversation2",
+    ]);
+    const html = await contactEmail(env, { visitor: "visitor-ada" });
+    expect(html).toContain("Our tests are flaky");
+    expect(html).toContain("chat:visitor-ada:conversation1");
+    expect(html).not.toContain("Bob");
+    // A partial or odd id must not match other people's chats.
+    for (const visitor of ["visitor-", "chat:visitor-bob", undefined]) {
+      expect(await contactEmail(env, { visitor })).not.toContain("chat:visitor");
+    }
+  });
+
+  it("remembers that contact details were sent as the chat goes on", async () => {
+    const { store, env } = setup();
+    const save = (stream: string) =>
+      saveChat(env, "chat:v:c", "openai", [], new Response(stream).body as ReadableStream<Uint8Array>);
+    const sent = () => JSON.parse(store.get("chat:v:c")?.value ?? "").contactSent;
+    await save('0:"Hi"\n');
+    expect(sent()).toBeFalsy();
+    await save(`a:${JSON.stringify({ toolCallId: "1", result: CONTACT_SENT })}\n0:"Done"\n`);
+    await save('0:"Anything else?"\n');
+    expect(sent()).toBe(true);
+  });
+
+  it("sends the contact email even when the chats can't be read", async () => {
+    const { env } = setup();
+    if (env.CHAT_LOG) env.CHAT_LOG.list = async () => Promise.reject(new Error("storage down"));
+    expect(await contactEmail(env, { visitor: "visitor-ada" })).toContain("ada@example.com");
   });
 
   it("still answers when saving fails", async () => {

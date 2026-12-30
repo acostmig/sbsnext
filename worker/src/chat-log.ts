@@ -1,6 +1,6 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
-import { type ChatMessage, DEFAULT_OPENAI_MODEL } from "./chat";
+import { type ChatMessage, CONTACT_SENT, DEFAULT_OPENAI_MODEL, withTimeout } from "./chat";
 import { sendEmail } from "./email";
 import type { Env } from "./env";
 import { getProfileText } from "./profile";
@@ -16,27 +16,78 @@ const KEEP_SECONDS = 90 * DAY;
 const PREFIX = "chat:";
 const MAX_CHATS = 200;
 
-type SavedChat = { provider: string; messages: ChatMessage[] };
+type SavedChat = { provider: string; messages: ChatMessage[]; contactSent?: boolean };
 type Metadata = { updatedAt: number };
 
-/** The random id the chat page gives each conversation. Automated checks send none, so they aren't saved. */
-export function conversationId(json: unknown): string | null {
-  const id = (json as { id?: unknown } | null)?.id;
+export type PastChat = { key: string; updatedAt: number; opening: string };
+
+function readId(json: unknown, field: "id" | "visitor"): string | null {
+  const id = (json as Record<string, unknown> | null)?.[field];
   return typeof id === "string" && /^[\w-]{8,64}$/.test(id) ? id : null;
+}
+
+/** The random id for one browser (src/lib/visitor.ts), sent with chats and the contact form. */
+export const visitorOf = (json: unknown) => readId(json, "visitor");
+
+/**
+ * chat:<visitor>:<conversation>, so one browser's chats sort together. The visitor
+ * part is missing when the browser blocks storage. Automated checks send no
+ * conversation id, so they aren't saved.
+ */
+export function chatKey(json: unknown): string | null {
+  const id = readId(json, "id");
+  if (!id) return null;
+  const visitor = visitorOf(json);
+  return PREFIX + (visitor ? `${visitor}:${id}` : id);
+}
+
+/** This browser's saved chats, newest first. Never throws: a contact request must go out regardless. */
+export async function chatsBy(env: Env, visitor: string | null): Promise<PastChat[]> {
+  const log = env.CHAT_LOG;
+  if (!visitor || !log) return [];
+  try {
+    return await withTimeout(findChats(log, visitor), 5_000);
+  } catch (err) {
+    console.error("past chats not found", err);
+    return [];
+  }
+}
+
+async function findChats(log: NonNullable<Env["CHAT_LOG"]>, visitor: string) {
+  const { keys } = await log.list<Metadata>({ prefix: `${PREFIX}${visitor}:` });
+  const newest = keys
+    .map((k) => ({ key: k.name, updatedAt: k.metadata?.updatedAt ?? 0 }))
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 5);
+  return Promise.all(
+    newest.map(async (k) => {
+      const chat = await log.get<SavedChat>(k.key, { type: "json" });
+      return { ...k, opening: chat?.messages[0]?.content.slice(0, 200) ?? "" };
+    }),
+  );
 }
 
 /** Saves the conversation so far, replacing its last copy. Never throws: chat matters more than the record of it. */
 export async function saveChat(
   env: Env,
-  id: string,
+  key: string,
   provider: string,
   messages: ChatMessage[],
   answer: ReadableStream<Uint8Array>,
 ): Promise<void> {
   try {
-    const content = answerText(await new Response(answer).text());
-    const chat: SavedChat = { provider, messages: [...messages, { role: "assistant", content }] };
-    await env.CHAT_LOG?.put(PREFIX + id, JSON.stringify(chat), {
+    const stream = await new Response(answer).text();
+    const content = answerText(stream);
+    // Each save replaces the last, so carry this over from earlier in the chat.
+    const contactSent =
+      stream.includes(CONTACT_SENT) ||
+      (await env.CHAT_LOG?.get<SavedChat>(key, { type: "json" }))?.contactSent;
+    const chat: SavedChat = {
+      provider,
+      messages: [...messages, { role: "assistant", content }],
+      contactSent,
+    };
+    await env.CHAT_LOG?.put(key, JSON.stringify(chat), {
       expirationTtl: KEEP_SECONDS,
       metadata: { updatedAt: Date.now() } satisfies Metadata,
     });
@@ -106,6 +157,7 @@ const transcript = (key: string, chat: SavedChat) =>
     ...chat.messages.map(
       (m) => `${m.role === "user" ? "Visitor" : "Assistant"}: ${m.content.slice(0, 1500)}`,
     ),
+    ...(chat.contactSent ? ["(Contact details from this chat were emailed to Miguel.)"] : []),
   ].join("\n");
 
 const opening = (chat: string) => {
@@ -136,9 +188,9 @@ WHAT PEOPLE ASKED
 One line per topic, most common first, with how many chats each. Every chat must be counted under a topic, including one-offs.
 
 WORTH FOLLOWING UP
-Chats where someone described a real problem or wanted to be contacted: the problem in one line, then the chat reference.
+Every chat where a visitor described a problem with their own software or asked to be contacted: the problem in one line, then the chat reference. Add "contact details already emailed" when the record says so.
 
 ANSWERS TO CHECK
-Assistant answers that claim client work, numbers, prices or dates the briefing doesn't support, or that missed the question. Quote the exact words, say what's wrong, and give the chat reference.
+Only answers that state something false: client work, results, numbers, prices or dates the briefing contradicts or doesn't mention. Quote the exact words, say what's wrong, and give the chat reference. Advice, questions, and offers to connect someone with Miguel are fine, so leave them out.
 
-Write "None" under a heading with nothing to report. Give references exactly as written, such as chat:abc123. Leave out visitors' names, emails and phone numbers. Don't invent anything.`;
+Write "None" under a heading with nothing to report. Give references exactly as written, such as chat:k3jd9xq2:m7Lp4Rz1. When two share the part after "chat:", the same browser came back: say so. Leave out visitors' names, emails and phone numbers. Don't invent anything.`;

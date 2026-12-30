@@ -9,6 +9,7 @@ import remarkGfm from "remark-gfm";
 import { ContactDialog } from "@/components/contact-dialog";
 import { Button } from "@/components/ui/button";
 import { API_URL, cn, SITE } from "@/lib/utils";
+import { visitorId } from "@/lib/visitor";
 
 const suggestions = [
   "What does SBSNext do?",
@@ -16,6 +17,9 @@ const suggestions = [
   "Can you check AI-written code?",
   "I'd like to get in touch.",
 ];
+
+/** Sent with each message, to link this browser's chats. */
+const withVisitor = () => ({ body: { visitor: visitorId() } });
 
 export function Chat() {
   const { messages, input, handleInputChange, handleSubmit, status, append, reload } =
@@ -58,7 +62,7 @@ export function Chat() {
                 <button
                   key={s}
                   type="button"
-                  onClick={() => append({ role: "user", content: s })}
+                  onClick={() => append({ role: "user", content: s }, withVisitor())}
                   className="text-left rounded-lg border border-border bg-background px-4 py-3 text-sm hover:border-foreground/30 transition"
                 >
                   {s}
@@ -93,7 +97,7 @@ export function Chat() {
                   .
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => reload()}>
+                  <Button size="sm" onClick={() => reload(withVisitor())}>
                     <RotateCcw className="h-4 w-4" /> Try again
                   </Button>
                   <ContactDialog
@@ -111,7 +115,7 @@ export function Chat() {
       </div>
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={(e) => handleSubmit(e, withVisitor())}
         className="border-t border-border bg-background px-4 md:px-6 py-4"
       >
         <div className="flex gap-2 items-end">
@@ -143,7 +147,8 @@ export function Chat() {
           </Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Chats are saved for 90 days so we can improve our answers.{" "}
+          Chats are saved for 90 days to improve our answers, and linked to you if
+          you contact us.{" "}
           <Link href="/privacy/" className="underline hover:text-foreground">
             Privacy
           </Link>
