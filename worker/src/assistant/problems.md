@@ -39,6 +39,7 @@
 
 - Check first: Write down the number of users you expect at peak. Then ask whether anyone knows how many the system can take before it slows down or fails, and which part would go first.
 - We would: Load test past the expected peak until we find the real limit, not just check that the expected traffic is OK. Then identify the bottlenecks causing it, so the team knows how much room they have and what to fix first.
+- Past work: No client example. If asked whether we've done this before, say "I don't have a client example to point to, but Miguel can talk you through load testing experience."
 
 ## No clear view of what's happening in production
 

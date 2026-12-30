@@ -170,6 +170,8 @@ export async function runBackupModel(
   const run = env.AI.run(model, {
     messages: [{ role: "system", content: system }, ...messages],
     max_tokens: MAX_OUTPUT_TOKENS,
+    // The default is loose enough that it made up past work.
+    temperature: 0.1,
   });
   const text = extractText(await withTimeout(run, BACKUP_TIMEOUT_MS)).trim();
   if (!text) throw new Error("empty response");
